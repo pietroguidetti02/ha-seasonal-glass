@@ -264,6 +264,17 @@ No code from them is included. All decorations are drawn in code; any images are
 ## License
 MIT
 
+## Support
+
+If this project is useful to you, you can buy me a **tea** 🍵 (I don't drink coffee!):
+**[paypal.me/PeteGuidetti](https://www.paypal.me/PeteGuidetti)**
+
+<details>
+<summary>📱 PayPal QR code</summary>
+<br>
+<img src="docs/paypal-qr.jpg" width="160" alt="PayPal QR code for paypal.me/PeteGuidetti">
+</details>
+
 ---
 
 <p align="center">

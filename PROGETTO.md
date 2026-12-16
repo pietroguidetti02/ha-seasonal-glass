@@ -47,7 +47,7 @@ di equinozio/solstizio. Le **feste** (priorita' piu' alta) ci si appoggiano sopr
 **almeno 10 giorni prima** del giorno di festa (Halloween, Natale, Pasqua).
 Tra due addobbi c'e' SEMPRE un ritorno al **normale** (nessun addobbo, tema com'e'): lo garantisce il
 motore col **giorno cuscinetto**: quando si passerebbe direttamente da un periodo a un altro, i primi
-`giorni_normale` giorni del nuovo sono normali (`impostazioni.json`, predefinito 1, minimo 1).
+`giorni_normale` giorni del nuovo sono normali (`impostazioni.json`, predefinito 1, 0 = nessuna pausa).
 Il normale dura di piu' se nel calendario restano giorni non coperti da alcun periodo.
 Per questo le date di inizio delle feste in periodo.json sono anticipate di 1 giorno (quel giorno e' cuscinetto):
 se si aumenta `giorni_normale`, anticiparle di conseguenza per mantenere i 10 giorni.
@@ -147,6 +147,8 @@ export default function (ctx) {
   "// ---------- date ----------" di core.js e confronta ogni giorno 2025-2040 con calendario.py; gira anche nelle
   Actions (job "Calendario JS = Python", che controlla pure che i file generati da build.py siano committati).
   Le funzioni di data (pasqua, giorno, attivo, vincitore, periodoDelGiorno) devono restare in quel blocco.
+- 0.2.2 (issue #1): dopo "Date dei periodi" c'e' il passo `riepilogo` (12 mesi e giorni senza addobbo, `calendario.riepilogo`);
+  `giorni_normale` puo' essere 0; `leggi_data(stretta=True)` solo nei moduli: i valori gia' salvati restano tollerati.
 - `"senza_pausa": true` (Capodanno, San Valentino, ricorrenze): niente giorni normali entrando o uscendo.
 - Ricorrenze personali: opzione `ricorrenze` (testo, una per riga `MM-GG Nome emoji #colore`), convertite da
   `const.leggi_ricorrenze` in periodi `ricorrenza_N` (priorita' 50, coriandoli) e mandate al JS in `ricorrenze`.

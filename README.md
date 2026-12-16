@@ -237,7 +237,7 @@ periodi/my-period/
 ```json
 { "giorni_normale": 1, "movimento": "auto" }
 ```
-`giorni_normale` is how many plain days separate two decorations that would otherwise touch (minimum 1).
+`giorni_normale` is how many plain days separate two decorations that would otherwise touch (0 = no break).
 
 **Custom effect** (`effetto.js`):
 ```js

@@ -59,7 +59,7 @@ def periodi_effettivi(opzioni: dict) -> tuple[list[dict], int]:
             date_p = base
         out.append({**p, "date": date_p})
     out.extend(man.get("ricorrenze", []))  # ricorrenze personali (compleanni, anniversari) da "Configura"
-    return out, max(1, man.get("giorni_normale", 1))
+    return out, max(0, man.get("giorni_normale", 1))
 
 
 def _vincitore(periodi: list[dict], giorno: date):
@@ -95,3 +95,23 @@ def calendario(opzioni: dict, dal: date, giorni: int = 400) -> list[dict]:
         else:
             out.append({"id": pid, "periodo": p, "inizio": d, "fine": d})
     return out
+
+
+MESI = {
+    "it": "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split(),
+    "en": "January February March April May June July August September October November December".split(),
+}
+
+
+def riepilogo(tratti: list[dict], lingua: str = "en") -> tuple[str, str]:
+    """(periodi, giorni senza addobbo) come elenchi Markdown col mese in lettere: un 01-12 scritto
+    pensando al 1 dicembre si vede subito."""
+    mesi = MESI["it" if (lingua or "").startswith("it") else "en"]
+
+    def giorni(t: dict) -> str:
+        da, a = (f"{d.day} {mesi[d.month - 1]}" for d in (t["inizio"], t["fine"]))
+        return da if da == a else f"{da} → {a}"
+
+    periodi = [f"- {t['periodo'].get('icona', '')} **{t['periodo']['nome']}**: {giorni(t)}" for t in tratti if t["periodo"]]
+    vuoti = [f"- {giorni(t)}" for t in tratti if not t["periodo"]]
+    return "\n".join(periodi) or "-", "\n".join(vuoti) or "-"

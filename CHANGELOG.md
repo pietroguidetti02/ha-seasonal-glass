@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+- **Summary after changing the dates** (Configure → Period dates): the next 12 months with month names, and the days left without decorations, before you save (#1).
+- **Normal days between two decorations** can now be 0: a decoration starts right away even when it directly follows another one.
+- **Fix**: the forms reject days that don't exist (e.g. `02-30`, `11-31`), which were silently treated as the 28th.
+
 ## 0.2.1
 - **Security**: the settings endpoint is now `/api/seasonal_glass/impostazioni` and requires authentication (it contains your personal days). The plugin reads it through `hass.callApi`; pages outside the HA frontend fall back to the automatic calendar.
 - **Fix**: names and icons in the calendar card are escaped (no markup from options or YAML).

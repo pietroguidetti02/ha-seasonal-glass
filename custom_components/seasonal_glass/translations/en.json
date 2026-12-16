@@ -58,6 +58,15 @@
           "san-valentino_a": "💘 San Valentino - end"
         }
       },
+      "riepilogo": {
+        "title": "Summary",
+        "description": "The next 12 months with these dates:\n\n{periodi}\n\n**Days without decorations** (the `calendar.seasonal_glass` entity is `off`):\n\n{vuoti}\n\nThe short breaks between two decorations are set in General → Normal days (0 = none).",
+        "menu_options": {
+          "salva": "Save and close",
+          "date": "Change the dates",
+          "init": "Back to the menu without saving yet"
+        }
+      },
       "colori": {
         "title": "Colors",
         "description": "Pick the period whose colors you want to change (✎ = changed).",
@@ -86,7 +95,7 @@
       }
     },
     "error": {
-      "data_non_valida": "Invalid date: use MM-DD or P-10 / P+3",
+      "data_non_valida": "Invalid date: use MM-DD (month-day, an existing day) or P-10 / P+3",
       "ricorrenza_non_valida": "Invalid line: {riga}"
     }
   },

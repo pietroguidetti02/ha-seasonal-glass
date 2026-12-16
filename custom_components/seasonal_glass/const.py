@@ -19,14 +19,18 @@ RE_DATA = re.compile(r"^(\d{2})-(\d{2})$")
 RE_PASQUA = re.compile(r"^[Pp]\s*([+-]\s*\d+)?$")
 
 
-def leggi_data(testo: str):
-    """'10-20' -> '10-20'; 'P-10' / 'P+3' / 'P' -> {'pasqua': n}; vuoto -> None; non valido -> ValueError."""
+GIORNI_MESE = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)  # 02-29 ammesso: negli altri anni vale il 28
+
+
+def leggi_data(testo: str, stretta: bool = False):
+    """'10-20' -> '10-20'; 'P-10' / 'P+3' / 'P' -> {'pasqua': n}; vuoto -> None; non valido -> ValueError.
+    stretta (nei moduli): rifiuta anche i giorni inesistenti, es. 02-30. I valori gia' salvati restano tollerati."""
     testo = (testo or "").strip()
     if not testo:
         return None
     if m := RE_DATA.match(testo):
         mese, giorno = int(m[1]), int(m[2])
-        if 1 <= mese <= 12 and 1 <= giorno <= 31:
+        if 1 <= mese <= 12 and 1 <= giorno <= (GIORNI_MESE[mese - 1] if stretta else 31):
             return testo
         raise ValueError(testo)
     if m := RE_PASQUA.match(testo):
@@ -101,7 +105,7 @@ RE_RICORRENZA = re.compile(r"^(\d{2}-\d{2})\s+(.+?)(?:\s+(#[0-9a-fA-F]{6}))?$")
 COLORE_RICORRENZA = "#e84393"
 
 
-def leggi_ricorrenze(testo: str) -> list[dict]:
+def leggi_ricorrenze(testo: str, stretta: bool = False) -> list[dict]:
     """Una per riga: 'MM-GG Nome [emoji] [#colore]', es. '03-15 Compleanno Marta 🎂 #8e44ad'.
     -> periodi di un giorno, priorita' alta e senza giorni di pausa. Riga non valida -> ValueError(riga)."""
     out = []
@@ -112,7 +116,11 @@ def leggi_ricorrenze(testo: str) -> list[dict]:
         m = RE_RICORRENZA.match(riga)
         if not m:
             raise ValueError(riga)
-        data, nome, colore = leggi_data(m[1]), m[2].split(), (m[3] or COLORE_RICORRENZA).lower()
+        try:
+            data = leggi_data(m[1], stretta)
+        except ValueError:
+            raise ValueError(riga) from None
+        nome, colore = m[2].split(), (m[3] or COLORE_RICORRENZA).lower()
         icona = nome.pop() if len(nome) > 1 and not any(c.isalnum() for c in nome[-1]) else "🎉"
         r, g, b = da_esadecimale(colore)
         out.append({
@@ -127,7 +135,7 @@ def leggi_ricorrenze(testo: str) -> list[dict]:
 
 def converti_opzioni(o: dict) -> dict:
     out: dict = {}
-    if o.get("giorni_normale"):
+    if o.get("giorni_normale") is not None:  # 0 e' valido: nessuna pausa
         out["giorni_normale"] = int(o["giorni_normale"])
     if o.get("movimento") in MOVIMENTI:
         out["movimento"] = o["movimento"]

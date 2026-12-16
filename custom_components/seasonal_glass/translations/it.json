@@ -58,6 +58,15 @@
           "san-valentino_a": "💘 San Valentino - fine"
         }
       },
+      "riepilogo": {
+        "title": "Riepilogo",
+        "description": "I prossimi 12 mesi con queste date:\n\n{periodi}\n\n**Giorni senza addobbo** (il calendario `calendar.seasonal_glass` e' su `off`):\n\n{vuoti}\n\nLe pause di pochi giorni tra due addobbi si regolano in Generale → Giorni normali (0 = nessuna).",
+        "menu_options": {
+          "salva": "Salva e chiudi",
+          "date": "Correggi le date",
+          "init": "Torna al menu senza salvare ancora"
+        }
+      },
       "colori": {
         "title": "Colori",
         "description": "Scegli il periodo di cui cambiare i colori (✎ = modificato).",
@@ -86,7 +95,7 @@
       }
     },
     "error": {
-      "data_non_valida": "Data non valida: usa MM-GG oppure P-10 / P+3",
+      "data_non_valida": "Data non valida: usa MM-GG (mese-giorno, giorno esistente) oppure P-10 / P+3",
       "ricorrenza_non_valida": "Riga non valida: {riga}"
     }
   },

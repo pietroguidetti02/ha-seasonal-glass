@@ -202,7 +202,11 @@ def integrazione(periodi):
             "desc_date": "Lascia vuoto per il calendario automatico. Formato: `MM-GG` (es. `10-20`) oppure "
                          "`P-10` / `P+3` = giorni da Pasqua. Se un periodo segue subito un altro, compare dopo "
                          "i giorni normali.\n\nDate automatiche:\n{automatiche}",
-            "da": "inizio", "a": "fine", "errore": "Data non valida: usa MM-GG oppure P-10 / P+3",
+            "riepilogo": "Riepilogo", "desc_riepilogo": "I prossimi 12 mesi con queste date:\n\n{periodi}\n\n"
+                         "**Giorni senza addobbo** (il calendario `calendar.seasonal_glass` e' su `off`):\n\n{vuoti}\n\n"
+                         "Le pause di pochi giorni tra due addobbi si regolano in Generale → Giorni normali (0 = nessuna).",
+            "correggi": "Correggi le date", "indietro": "Torna al menu senza salvare ancora",
+            "da": "inizio", "a": "fine", "errore": "Data non valida: usa MM-GG (mese-giorno, giorno esistente) oppure P-10 / P+3",
             "sempre": "Sempre", "auto": "Segui il dispositivo (riduci movimento)", "mai": "Mai (immagine ferma)",
             "colori": "Colori", "scegli_periodo": "Periodo", "desc_colori": "Scegli il periodo di cui cambiare i colori (✎ = modificato).",
             "desc_colori_periodo": "{periodo}. **Colore principale**: pulsanti, interruttori, accenti. **Velatura**: tinta "
@@ -228,7 +232,11 @@ def integrazione(periodi):
             "desc_date": "Leave empty for the automatic calendar. Format: `MM-DD` (e.g. `10-20`) or "
                          "`P-10` / `P+3` = days from Easter. If a period directly follows another, it appears "
                          "after the normal days.\n\nAutomatic dates:\n{automatiche}",
-            "da": "start", "a": "end", "errore": "Invalid date: use MM-DD or P-10 / P+3",
+            "riepilogo": "Summary", "desc_riepilogo": "The next 12 months with these dates:\n\n{periodi}\n\n"
+                         "**Days without decorations** (the `calendar.seasonal_glass` entity is `off`):\n\n{vuoti}\n\n"
+                         "The short breaks between two decorations are set in General → Normal days (0 = none).",
+            "correggi": "Change the dates", "indietro": "Back to the menu without saving yet",
+            "da": "start", "a": "end", "errore": "Invalid date: use MM-DD (month-day, an existing day) or P-10 / P+3",
             "sempre": "Always", "auto": "Follow the device (reduce motion)", "mai": "Never (still image)",
             "colori": "Colors", "scegli_periodo": "Period", "desc_colori": "Pick the period whose colors you want to change (✎ = changed).",
             "desc_colori_periodo": "{periodo}. **Main color**: buttons, switches, accents. **Tint**: semi-transparent color "
@@ -262,6 +270,8 @@ def integrazione(periodi):
                     "generale": {"title": t["generale"], "data": {
                         "movimento": t["movimento"], "giorni_normale": t["giorni_normale"], "attivi": t["attivi"], "notifica": t["notifica"]}},
                     "date": {"title": t["date"], "description": t["desc_date"], "data": campi_date},
+                    "riepilogo": {"title": t["riepilogo"], "description": t["desc_riepilogo"],
+                                  "menu_options": {"salva": t["salva"], "date": t["correggi"], "init": t["indietro"]}},
                     "colori": {"title": t["colori"], "description": t["desc_colori"],
                                "data": {"periodo": t["scegli_periodo"]}},
                     "colori_periodo": {"title": t["colori"], "description": t["desc_colori_periodo"],

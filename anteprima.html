@@ -415,7 +415,7 @@ const CUSTOM = {
 /* Seasonal Glass - motore del plugin.
  * build.py antepone: const BASE, const PERIODI, const CUSTOM.
  * Tutto cio' che disegna sta in un livello fisso con pointer-events:none: non blocca mai i tocchi. */
-const VERSIONE = '0.2.1';
+const VERSIONE = '0.2.2';
 const ID = 'seasonal-glass';
 
 // ---------- date ----------
@@ -453,13 +453,13 @@ function vincitore(giorno) {
 }
 
 // giorni cuscinetto: quando si passa direttamente da un periodo a un altro, i primi N giorni
-// (impostazioni.json -> giorni_normale, minimo 1) sono "normale". Cosi' tra due addobbi c'e' sempre una pausa.
+// (impostazioni.json -> giorni_normale, 0 = nessuna pausa) sono "normale". Cosi' tra due addobbi c'e' una pausa.
 // Eccezione: i periodi brevi con "senza_pausa" (Capodanno, ricorrenze) entrano ed escono senza cuscinetto.
 // La stessa logica e' replicata in custom_components/seasonal_glass/calendario.py (tests/ controlla che coincidano).
 function periodoDelGiorno(oggi) {
   const p = vincitore(oggi);
   if (!p) return null;
-  const N = Math.max(1, MANUALE.giorni_normale ?? IMPOSTAZIONI.giorni_normale ?? 1), d = new Date(oggi);
+  const N = Math.max(0, MANUALE.giorni_normale ?? IMPOSTAZIONI.giorni_normale ?? 1), d = new Date(oggi);
   for (let k = 0; k < N; k++) { // risale ai giorni precedenti finche' c'e' lo stesso periodo
     d.setDate(d.getDate() - 1);
     const prima = vincitore(d);
@@ -1069,7 +1069,7 @@ function definisciCard() {
         <h2>Addobbi stagionali</h2>
         <div class="sub">Ora: <b>${attuale ? esc(attuale.nome) : 'normale'}</b> · ${dark ? 'dark' : 'light'}${forzato ? ' · <b>anteprima forzata su questo dispositivo</b>' : ''}</div>
         ${cal.map(riga).join('')}
-        <div class="barra"><span>${MANUALE.periodi || MANUALE.giorni_normale ? 'Calendario con modifiche manuali' : 'Calendario automatico'}</span>
+        <div class="barra"><span>${MANUALE.periodi || MANUALE.giorni_normale !== undefined ? 'Calendario con modifiche manuali' : 'Calendario automatico'}</span>
         ${forzato ? '<button id="auto">Torna automatico</button>' : ''}</div>
       </ha-card>`;
       this.root.querySelectorAll('button[data-p]').forEach(b => { b.onclick = () => this.forza(b.dataset.p); });

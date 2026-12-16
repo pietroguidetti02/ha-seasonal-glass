@@ -1,12 +1,15 @@
 """Aggiunta da Dispositivi e servizi + menu "Configura" (generale, date, colori, ricorrenze)."""
 from __future__ import annotations
 
+from datetime import date
+
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .calendario import calendario, riepilogo
 from .const import DOMAIN, MODI, MOVIMENTI, PERIODI, PERIODI_V01, colore_predefinito, date_automatiche, leggi_data, leggi_ricorrenze
 
 
@@ -50,7 +53,7 @@ class SeasonalGlassOptionsFlow(OptionsFlow):
                 selector.SelectSelectorConfig(options=MOVIMENTI, translation_key="movimento",
                                               mode=selector.SelectSelectorMode.LIST)),
             vol.Required("giorni_normale", default=o.get("giorni_normale", 1)): selector.NumberSelector(
-                selector.NumberSelectorConfig(min=1, max=30, step=1, mode=selector.NumberSelectorMode.BOX,
+                selector.NumberSelectorConfig(min=0, max=30, step=1, mode=selector.NumberSelectorMode.BOX,
                                               unit_of_measurement="giorni")),
             vol.Required("attivi", default=[i for i in tutti if i in o.get("attivi", tutti) or i not in o.get("noti", PERIODI_V01)]): selector.SelectSelector(
                 selector.SelectSelectorConfig(
@@ -65,14 +68,14 @@ class SeasonalGlassOptionsFlow(OptionsFlow):
         if user_input is not None:
             for chiave, valore in user_input.items():
                 try:
-                    leggi_data(valore)
+                    leggi_data(valore, stretta=True)
                 except ValueError:
                     errori[chiave] = "data_non_valida"
             if not errori:
                 for p in PERIODI:  # campo svuotato = torna automatico
                     for e in ("da", "a"):
                         o[f"{p['id']}_{e}"] = user_input.get(f"{p['id']}_{e}", "").strip()
-                return await self.async_step_init()
+                return await self.async_step_riepilogo()
         campi, righe = {}, []
         for p in PERIODI:
             da, a = date_automatiche(p)
@@ -85,6 +88,14 @@ class SeasonalGlassOptionsFlow(OptionsFlow):
             step_id="date", data_schema=vol.Schema(campi), errors=errori,
             description_placeholders={"automatiche": "\n".join(righe)},
         )
+
+    async def async_step_riepilogo(self, user_input=None) -> ConfigFlowResult:
+        """Dopo le date: come viene il calendario dei prossimi 12 mesi e quali giorni restano senza addobbo."""
+        # il calcolo di un anno costa ~0,5 s: fuori dall'event loop
+        tratti = await self.hass.async_add_executor_job(calendario, dict(self._opz()), date.today(), 366)
+        periodi, vuoti = riepilogo(tratti, self.hass.config.language)
+        return self.async_show_menu(step_id="riepilogo", menu_options=["salva", "date", "init"],
+                                    description_placeholders={"periodi": periodi, "vuoti": vuoti})
 
     async def async_step_colori(self, user_input=None) -> ConfigFlowResult:
         """Primo passo dei colori: quale periodo."""
@@ -140,7 +151,7 @@ class SeasonalGlassOptionsFlow(OptionsFlow):
         if user_input is not None:
             testo = user_input.get("ricorrenze", "")
             try:
-                leggi_ricorrenze(testo)
+                leggi_ricorrenze(testo, stretta=True)
             except ValueError as e:
                 errori["ricorrenze"], riga = "ricorrenza_non_valida", str(e)
             else:

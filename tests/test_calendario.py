@@ -47,10 +47,32 @@ def confronta(opzioni: dict) -> int:
     return len(diversi)
 
 
+def controlla_moduli() -> None:
+    """Date rifiutate dai moduli ma tollerate se gia' salvate, 0 giorni normali, riepilogo (issue #1)."""
+    const, cal = carica()
+    for data in ("02-30", "11-31", "13-01", "25-12"):
+        try:
+            const.leggi_data(data, stretta=True)
+        except ValueError:
+            continue
+        raise AssertionError(f"{data} accettata")
+    assert const.leggi_data("02-29", stretta=True) == "02-29"
+    assert const.leggi_data("02-30") == "02-30"
+    assert len(const.leggi_ricorrenze("04-31 Vecchia\n05-01 Altra")) == 2
+    o, g = {"natale_da": "12-08"}, date(2026, 12, 8)
+    assert cal.periodo_del_giorno(o, g) is None
+    assert cal.periodo_del_giorno({**o, "giorni_normale": 0}, g)["id"] == "natale"
+    buco = {"autunno_a": "11-30", "natale_da": "12-10", "inverno_da": "12-21"}
+    assert "- 1 December → 9 December" in cal.riepilogo(cal.calendario(buco, date(2026, 11, 1), 366), "en")[1]
+    print("moduli OK")
+
+
 if __name__ == "__main__":
+    controlla_moduli()
     casi = [
         {},
         {"giorni_normale": 3},
+        {"giorni_normale": 0, "natale_da": "12-08"},
         {"natale_da": "12-08", "halloween_a": "11-05", "attivi": ["natale", "halloween", "inverno", "capodanno", "pasqua"]},
         {"ricorrenze": "02-29 Bisestile 🎈\n10-31 Festa #123456\n12-25 Compleanno"},
     ]

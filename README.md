@@ -45,9 +45,10 @@ background can appear, and subtle decorations and animations come and go on thei
    It is configurable.
 7. **One folder = one season.** Everything about a season (dates, colors, effects, images) lives
    in its own folder. To add a season, add a folder.
-8. **Light enough for tablets and Chromecast.** It runs at about 30 fps, pauses in hidden tabs,
-   honors `prefers-reduced-motion`, and sizes everything relative to the short side of the screen,
-   so it works in portrait and landscape.
+8. **As much motion as your device can take.** Choose full, light or still decorations, or leave it on automatic:
+   it honors `prefers-reduced-motion` and steps down by itself on slow tablets and Chromecasts
+   (see [Motion levels](#motion-levels)). It pauses in hidden tabs, and sizes everything relative to the
+   short side of the screen, so it works in portrait and landscape.
 
 ## Default calendar
 
@@ -86,7 +87,7 @@ The integration loads the plugin on every dashboard by itself, so you don't add 
 ### Settings, like any integration
 **Settings → Devices & services → Seasonal Glass → Configure**:
 - **General**
-  - **Animations:** *Follow the device* (default: still image if the device asks to "reduce motion"), *Always* or *Never*
+  - **Animations:** *Automatic* (default), *Full*, *Light* or *Still*. See [Motion levels](#motion-levels)
   - **Normal days between two decorations**
   - **Active periods:** tick the seasons and holidays you want
 - **Period dates:** a start and end field for every period, with the automatic dates shown for reference.
@@ -116,6 +117,38 @@ The integration loads the plugin on every dashboard by itself, so you don't add 
 
 Press **Save and close** at the end. Every device picks up the change within 2 minutes, with no restart.
 Folders you add to `periodi/` appear in these menus automatically after `python build.py`.
+
+### Motion levels
+
+| Level | Value | What you see |
+|---|---|---|
+| **Automatic** (default) | `auto` | Still if the device asks to "reduce motion". Otherwise it starts at full and steps down if the device can't keep up |
+| **Full** | `sempre` | Everything moves, at about 30 fps |
+| **Light** | `leggero` | Snow becomes dots that fade in and out, string lights and bokeh stay lit but still, falling things are halved and run at about 15 fps |
+| **Still** | `mai` | The same decorations as a still picture |
+
+**How automatic works.** It gives the page 8 seconds to load, then counts the frames actually drawn. If the page stays
+below 22 fps for 8 seconds in a row, it goes down one level (full → light → still). The result is remembered on that
+device for the current period, and full is tried again after a week. The whole page is measured, so a very heavy
+dashboard can bring the level down too.
+
+**Where to choose it**, from the strongest to the weakest:
+1. `?movimento=leggero` in the URL, to try a level
+2. the page itself, for kiosks: `window.seasonalGlass = { modo: 'dark', movimento: 'leggero' }`
+3. **this device only**: the *Animazioni su questo dispositivo* menu at the bottom of the [calendar card](#the-calendar-card).
+   Any user can change it, no admin rights needed. It is saved in that browser or app, so the wall tablet can be light
+   while your phone stays full
+4. `movimento:` in the card YAML, then the integration's **Configure** menu: the default for everyone
+
+How much CPU the decorations use, as a share of one core (Edge at 1280×720 on a PC, without GPU acceleration;
+your numbers will differ, what matters is the comparison):
+
+| | Full | Light | Still |
+|---|---|---|---|
+| 🎄 Christmas | 39% | 17% | under 1% |
+| 🍂 Autumn | 41% | 10% | under 1% |
+| 🎃 Halloween | 22% | 16% | under 1% |
+| 🎭 Carnival | 13% | 10% | under 1% |
 
 ### Plugin only (no integration)
 1. Copy the contents of `dist/` to `<config>/www/seasonal-glass/`.
@@ -170,6 +203,7 @@ mostra: 12                 # rows to show
 ```
 
 - 👁 next to a period previews it **on this device only**. Use "Back to automatic" to undo it.
+- The menu at the bottom sets the [motion level](#motion-levels) **on this device only**, and shows the level in use.
 - **Manual changes.** Everything is automatic by default. The easiest way to change it is the integration's
   **Configure** menu. You can also edit the card's YAML; card values take precedence over the integration.
   The overrides apply to **every device**, because the plugin reads them from the dashboard even
@@ -178,6 +212,7 @@ mostra: 12                 # rows to show
 ```yaml
 type: custom:seasonal-glass-card
 giorni_normale: 2          # plain days between two decorations
+movimento: leggero         # auto, sempre (full), leggero (light) or mai (still)
 periodi:
   natale:   { da: "11-25" }           # Christmas from Nov 25 (+ the normal day(s))
   pasqua:   { pasqua: [-14, 1] }      # Easter from 14 days before
@@ -192,6 +227,7 @@ By default the plugin looks for the card in the default dashboard. For another d
 Add these to the dashboard URL:
 - `?addobbi=natale`: force a period, using its folder name (`natale`, `halloween`, `pasqua`, `carnevale`, `primavera`, `estate`, `autunno`, `inverno`, `capodanno`, `san-valentino`)
 - `?addobbi=natale&modo=dark`: also force dark mode
+- `?addobbi=natale&movimento=leggero`: also force a motion level (`auto`, `sempre`, `leggero`, `mai`)
 - `?addobbi=off`: normal, no decorations
 
 Or call the `seasonal_glass.anteprima` service to preview on every device at once.
@@ -238,21 +274,26 @@ periodi/my-period/
 { "giorni_normale": 1, "movimento": "auto" }
 ```
 `giorni_normale` is how many plain days separate two decorations that would otherwise touch (0 = no break).
+`movimento` is the default [motion level](#motion-levels).
 
 **Custom effect** (`effetto.js`):
 ```js
-export default function (ctx) {          // ctx = { dark, livello, periodo }
+export default function (ctx) {          // ctx = { dark, livello, periodo, movimento, kiosk }
   const el = document.createElement('div');
   ctx.livello.appendChild(el);            // livello: fixed full-screen layer, pointer-events none
-  return () => el.remove();               // cleanup when the period or mode changes
+  return () => el.remove();               // cleanup when the period, mode or motion level changes
 }
 ```
+`ctx.movimento` is the level in use (`'sempre'`, `'leggero'` or `'mai'`): draw less, or nothing moving, accordingly.
 
 ## Outside Lovelace (kiosk pages, screensavers)
 ```html
 <script>window.seasonalGlass = { modo: 'dark' };</script>  <!-- 'light', 'dark' or a function returning true when dark -->
 <script type="module" src="/local/seasonal-glass/seasonal-glass.js"></script>
 ```
+Add `movimento: 'leggero'` (or `'mai'`) to that object to fix the [motion level](#motion-levels) of the page, for example on a Chromecast.
+These pages don't read the integration's settings, so without it they use automatic.
+
 The plugin also sets `--seasonal-glass-velatura` (the tint) and `--seasonal-glass-colore` (the main color) on `html`,
 so such a page can use them, e.g. `background: var(--seasonal-glass-velatura, linear-gradient(transparent,transparent)), <your background>;`.
 

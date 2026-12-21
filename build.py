@@ -128,6 +128,7 @@ ANTEPRIMA = """<!doctype html>
 </style></head><body>
 <header><b>Anteprima addobbi</b>
   <select id="p"><option value="">(data di oggi)</option>__OPZIONI__<option value="off">Normale (nessun addobbo)</option></select>
+  <select id="mov"><option value="">Movimento: auto</option><option value="sempre">Pieno</option><option value="leggero">Leggero</option><option value="mai">Fermo</option></select>
   <button id="m">Passa a dark</button><span id="info"></span></header>
 <main>
   <div class="card"><h3>Luce soggiorno</h3><span class="tog"></span> Accesa</div>
@@ -139,12 +140,12 @@ ANTEPRIMA = """<!doctype html>
   <div id="cal" style="grid-column:1/-1;max-width:520px"></div>
 </main>
 <script>
-  const q = new URLSearchParams(location.search), sel = document.getElementById('p'), m = document.getElementById('m');
-  sel.value = q.get('addobbi') || '';
+  const q = new URLSearchParams(location.search), sel = document.getElementById('p'), m = document.getElementById('m'), mov = document.getElementById('mov');
+  sel.value = q.get('addobbi') || ''; mov.value = q.get('movimento') || '';
   if (q.get('modo') === 'dark') document.documentElement.classList.add('scuro');
   const vai = () => { const u = new URLSearchParams(); if (sel.value) u.set('addobbi', sel.value);
-    if (document.documentElement.classList.contains('scuro')) u.set('modo', 'dark'); location.search = u; };
-  sel.onchange = vai;
+    if (document.documentElement.classList.contains('scuro')) u.set('modo', 'dark'); if (mov.value) u.set('movimento', mov.value); location.search = u; };
+  sel.onchange = mov.onchange = vai;
   m.textContent = document.documentElement.classList.contains('scuro') ? 'Passa a light' : 'Passa a dark';
   m.onclick = () => { document.documentElement.classList.toggle('scuro'); vai(); };
 </script>
@@ -207,7 +208,7 @@ def integrazione(periodi):
                          "Le pause di pochi giorni tra due addobbi si regolano in Generale → Giorni normali (0 = nessuna).",
             "correggi": "Correggi le date", "indietro": "Torna al menu senza salvare ancora",
             "da": "inizio", "a": "fine", "errore": "Data non valida: usa MM-GG (mese-giorno, giorno esistente) oppure P-10 / P+3",
-            "sempre": "Sempre", "auto": "Segui il dispositivo (riduci movimento)", "mai": "Mai (immagine ferma)",
+            "auto": "Automatiche: si adattano al dispositivo", "sempre": "Piene", "leggero": "Leggere: per tablet e Chromecast lenti", "mai": "Ferme (nessun movimento)",
             "colori": "Colori", "scegli_periodo": "Periodo", "desc_colori": "Scegli il periodo di cui cambiare i colori (✎ = modificato).",
             "desc_colori_periodo": "{periodo}. **Colore principale**: pulsanti, interruttori, accenti. **Velatura**: tinta "
                                    "semitrasparente stesa sopra lo sfondo; se scegli solo l'intensita' usa il colore principale. "
@@ -237,7 +238,7 @@ def integrazione(periodi):
                          "The short breaks between two decorations are set in General → Normal days (0 = none).",
             "correggi": "Change the dates", "indietro": "Back to the menu without saving yet",
             "da": "start", "a": "end", "errore": "Invalid date: use MM-DD (month-day, an existing day) or P-10 / P+3",
-            "sempre": "Always", "auto": "Follow the device (reduce motion)", "mai": "Never (still image)",
+            "auto": "Automatic: adapts to the device", "sempre": "Full", "leggero": "Light: for slow tablets and Chromecasts", "mai": "Still (no motion)",
             "colori": "Colors", "scegli_periodo": "Period", "desc_colori": "Pick the period whose colors you want to change (✎ = changed).",
             "desc_colori_periodo": "{periodo}. **Main color**: buttons, switches, accents. **Tint**: semi-transparent color "
                                    "laid over the background; with only an intensity it uses the main color. "
@@ -285,7 +286,7 @@ def integrazione(periodi):
             "services": {"anteprima": {"name": t["srv_anteprima"], "description": t["srv_anteprima_desc"], "fields": {
                 "periodo": {"name": t["srv_periodo"], "description": t["srv_periodo_desc"]},
                 "minuti": {"name": t["srv_minuti"], "description": t["srv_minuti_desc"]}}}},
-            "selector": {"movimento": {"options": {k: t[k] for k in ("sempre", "auto", "mai")}}},
+            "selector": {"movimento": {"options": {k: t[k] for k in ("auto", "sempre", "leggero", "mai")}}},
         }
         cartella = CC / "translations"
         cartella.mkdir(exist_ok=True)

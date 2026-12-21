@@ -118,9 +118,10 @@
   "selector": {
     "movimento": {
       "options": {
-        "sempre": "Always",
-        "auto": "Follow the device (reduce motion)",
-        "mai": "Never (still image)"
+        "auto": "Automatic: adapts to the device",
+        "sempre": "Full",
+        "leggero": "Light: for slow tablets and Chromecasts",
+        "mai": "Still (no motion)"
       }
     }
   }

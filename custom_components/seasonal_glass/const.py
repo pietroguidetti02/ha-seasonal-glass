@@ -11,7 +11,7 @@ URL_BASE = "/seasonal_glass"
 # generato da build.py: [{id, nome, icona, date}, ...]
 PERIODI = json.loads((Path(__file__).parent / "periodi.json").read_text(encoding="utf-8"))
 
-MOVIMENTI = ["sempre", "auto", "mai"]
+MOVIMENTI = ["auto", "sempre", "leggero", "mai"]
 # periodi che esistevano prima dell'opzione "noti" (0.1.x): chi aveva scelto gli attivi li ha visti tutti.
 # Un periodo nuovo (non ancora visto nel menu Generale) parte attivo, anche se manca da "attivi".
 PERIODI_V01 = ["autunno", "carnevale", "estate", "halloween", "inverno", "natale", "pasqua", "primavera"]

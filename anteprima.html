@@ -19,6 +19,7 @@
 </style></head><body>
 <header><b>Anteprima addobbi</b>
   <select id="p"><option value="">(data di oggi)</option><option value="autunno">Autunno</option><option value="capodanno">Capodanno</option><option value="carnevale">Carnevale</option><option value="estate">Estate</option><option value="halloween">Halloween</option><option value="inverno">Inverno</option><option value="natale">Natale</option><option value="pasqua">Pasqua</option><option value="primavera">Primavera</option><option value="san-valentino">San Valentino</option><option value="off">Normale (nessun addobbo)</option></select>
+  <select id="mov"><option value="">Movimento: auto</option><option value="sempre">Pieno</option><option value="leggero">Leggero</option><option value="mai">Fermo</option></select>
   <button id="m">Passa a dark</button><span id="info"></span></header>
 <main>
   <div class="card"><h3>Luce soggiorno</h3><span class="tog"></span> Accesa</div>
@@ -30,12 +31,12 @@
   <div id="cal" style="grid-column:1/-1;max-width:520px"></div>
 </main>
 <script>
-  const q = new URLSearchParams(location.search), sel = document.getElementById('p'), m = document.getElementById('m');
-  sel.value = q.get('addobbi') || '';
+  const q = new URLSearchParams(location.search), sel = document.getElementById('p'), m = document.getElementById('m'), mov = document.getElementById('mov');
+  sel.value = q.get('addobbi') || ''; mov.value = q.get('movimento') || '';
   if (q.get('modo') === 'dark') document.documentElement.classList.add('scuro');
   const vai = () => { const u = new URLSearchParams(); if (sel.value) u.set('addobbi', sel.value);
-    if (document.documentElement.classList.contains('scuro')) u.set('modo', 'dark'); location.search = u; };
-  sel.onchange = vai;
+    if (document.documentElement.classList.contains('scuro')) u.set('modo', 'dark'); if (mov.value) u.set('movimento', mov.value); location.search = u; };
+  sel.onchange = mov.onchange = vai;
   m.textContent = document.documentElement.classList.contains('scuro') ? 'Passa a light' : 'Passa a dark';
   m.onclick = () => { document.documentElement.classList.toggle('scuro'); vai(); };
 </script>
@@ -415,7 +416,7 @@ const CUSTOM = {
 /* Seasonal Glass - motore del plugin.
  * build.py antepone: const BASE, const PERIODI, const CUSTOM.
  * Tutto cio' che disegna sta in un livello fisso con pointer-events:none: non blocca mai i tocchi. */
-const VERSIONE = '0.2.2';
+const VERSIONE = '0.3.0';
 const ID = 'seasonal-glass';
 
 // ---------- date ----------
@@ -493,50 +494,104 @@ function modoScuro() {
 }
 
 // ---------- utilita' di disegno ----------
-// movimento: "sempre" | "auto" (predefinito) = segue "riduci movimento" del dispositivo | "mai" = immagine ferma
-const lento = () => {
-  const m = MANUALE.movimento || IMPOSTAZIONI.movimento || 'auto';
-  return m === 'mai' || (m === 'auto' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-};
 const caso = (a, b) => a + Math.random() * (b - a);
 
-function tela(ctx) {
+// ---------- movimento ----------
+// "sempre" = tutto animato | "leggero" = poche animazioni economiche | "mai" = immagine ferma
+// "auto" (predefinito) = ferma se il dispositivo chiede "riduci movimento", altrimenti parte da "sempre"
+// e scende di un livello se il dispositivo non regge (vedi sorveglia)
+const LIVELLI = ['sempre', 'leggero', 'mai'];
+const valido = m => (m === 'auto' || LIVELLI.includes(m) ? m : null);
+const memoria = { // localStorage puo' mancare (navigazione privata, pagine isolate): resta in RAM
+  ram: {},
+  leggi(k) { try { return localStorage.getItem(k); } catch (e) { return this.ram[k] ?? null; } },
+  scrivi(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { this.ram[k] = v; } },
+};
+const sceltaDispositivo = () => valido(memoria.leggi('addobbi-movimento'));
+// chi decide, dal piu' forte: indirizzo, pagina (kiosk), questo dispositivo (card), YAML della card / Configura, predefinito
+const movimento = () => valido(new URLSearchParams(location.search).get('movimento')) || valido(window.seasonalGlass?.movimento)
+  || sceltaDispositivo() || valido(MANUALE.movimento) || valido(IMPOSTAZIONI.movimento) || 'auto';
+
+const RICORDA_AUTO = 7 * 864e5; // dopo una settimana "auto" riprova dal livello pieno
+function livelloAuto(pid) { // livello raggiunto da "auto" per questo periodo (i periodi hanno pesi diversi)
+  try {
+    const a = JSON.parse(memoria.leggi('addobbi-auto'));
+    if (a && a.periodo === pid && Date.now() - a.quando < RICORDA_AUTO && LIVELLI.includes(a.livello)) return a.livello;
+  } catch (e) { /* valore rovinato: si riparte */ }
+  return 'sempre';
+}
+function livello(pid) {
+  const m = movimento();
+  if (m !== 'auto') return m;
+  return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'mai' : livelloAuto(pid);
+}
+
+// "auto": lascia caricare la pagina, poi conta i fotogrammi in finestre di 4 s. Due finestre lente di fila = un livello in meno;
+// tre buone = basta cosi'. Soglia 22 fps: sotto gli addobbi (30 fps) non sono fluidi, sopra ci sta anche chi limita a 30.
+function sorveglia(pid, attuale) {
+  if (movimento() !== 'auto' || attuale === 'mai') return () => {};
+  const ATTESA = 8000, FINESTRA = 4000, MIN_FPS = 22;
+  let id, vivo = true, inizio = 0, prima = 0, n = 0, lente = 0, buone = 0;
+  const giro = t => {
+    if (!vivo) return;
+    id = requestAnimationFrame(giro);
+    if (!inizio || t - prima > 2000) { inizio = t + ATTESA; n = 0; prima = t; return; } // avvio, blocco o pagina appena tornata visibile
+    prima = t;
+    if (t < inizio) return;
+    n++;
+    if (t - inizio < FINESTRA) return;
+    const fps = n * 1000 / (t - inizio); inizio = t; n = 0;
+    if (fps >= MIN_FPS) { lente = 0; if (++buone >= 3) { vivo = false; cancelAnimationFrame(id); } return; }
+    buone = 0;
+    if (++lente < 2) return;
+    vivo = false; cancelAnimationFrame(id);
+    const nuovo = LIVELLI[LIVELLI.indexOf(attuale) + 1];
+    memoria.scrivi('addobbi-auto', JSON.stringify({ periodo: pid, livello: nuovo, quando: Date.now() }));
+    console.info(`${ID}: ${fps.toFixed(0)} fps, animazioni -> ${nuovo}`);
+    aggiorna(); dispatchEvent(new Event('seasonal-glass-cambiato'));
+  };
+  id = requestAnimationFrame(giro);
+  return () => { vivo = false; cancelAnimationFrame(id); };
+}
+
+function tela(ctx, dprMax = 2) {
   const c = document.createElement('canvas');
   c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   ctx.livello.appendChild(c);
-  const g = c.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2);
+  const g = c.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, dprMax);
   const misura = () => { c.width = innerWidth * dpr; c.height = innerHeight * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); };
   misura(); addEventListener('resize', misura);
   return { g, w: () => innerWidth, h: () => innerHeight, stop() { removeEventListener('resize', misura); c.remove(); } };
 }
 
-// ciclo a ~30 fps (basta e risparmia Chromecast/tablet); rAF si ferma da solo a scheda nascosta
-function anima(disegna) {
+// ciclo a ~30 fps, ~15 nel livello leggero; rAF si ferma da solo a scheda nascosta
+function anima(disegna, passo = 33) {
   let id, prima = performance.now(), vivo = true;
   const giro = t => {
     if (!vivo) return;
     id = requestAnimationFrame(giro);
-    if (t - prima < 33) return;
+    if (t - prima < passo) return;
     disegna(Math.min((t - prima) / 1000, 0.1), t / 1000); prima = t;
   };
   id = requestAnimationFrame(giro);
   return () => { vivo = false; cancelAnimationFrame(id); };
 }
 
-function conTela(ctx, disegna) {
-  const t = tela(ctx);
-  if (lento()) { // un solo fotogramma fisso, ridisegnato quando la finestra cambia (cambiare misura svuota il canvas)
+function conTela(ctx, disegna, fermo = ctx.movimento === 'mai') {
+  const leggero = ctx.movimento === 'leggero', t = tela(ctx, leggero && !fermo ? 1 : 2);
+  if (fermo) { // un solo fotogramma fisso, ridisegnato quando la finestra cambia (cambiare misura svuota il canvas)
     const fisso = () => disegna(t, 0, 0);
     fisso(); addEventListener('resize', fisso);
     return () => { removeEventListener('resize', fisso); t.stop(); };
   }
-  const fermaAnim = anima((dt, s) => disegna(t, dt, s));
+  const fermaAnim = anima((dt, s) => disegna(t, dt, s), leggero ? 64 : 33);
   return () => { fermaAnim(); t.stop(); };
 }
 
 // ---------- effetti integrati ----------
 const EFFETTI = {
   neve(ctx, o) {
+    if (ctx.movimento === 'leggero') return puntini(ctx, o);
     const fiocchi = Array.from({ length: o.quantita ?? 50 }, () => ({
       x: caso(0, innerWidth), y: caso(-innerHeight, innerHeight), r: caso(1, 3.5), v: caso(18, 55), f: caso(0, 6),
     }));
@@ -586,7 +641,7 @@ const EFFETTI = {
         }
       }
       g.globalAlpha = 1;
-    });
+    }, ctx.movimento !== 'sempre'); // nel livello leggero le luci restano accese ferme
   },
 
   ragnatele(ctx, o) {
@@ -634,7 +689,7 @@ const EFFETTI = {
       ctx.livello.appendChild(r); els.push(r);
       const giu = forme['alto-destra'] === 'semicerchio' ? 2 : 1; // con la tela a semicerchio scende di piu', fino al centro della tela
       r.style.height = `${14 * giu}vmin`;
-      if (!lento()) r.animate([{ height: `${6 * giu}vmin` }, { height: `${18 * giu}vmin` }, { height: `${6 * giu}vmin` }],
+      if (ctx.movimento !== 'mai') r.animate([{ height: `${6 * giu}vmin` }, { height: `${18 * giu}vmin` }, { height: `${6 * giu}vmin` }],
         { duration: 9000, iterations: Infinity, easing: 'ease-in-out' });
     }
     return () => els.forEach(e => e.remove());
@@ -657,7 +712,7 @@ const EFFETTI = {
           `<defs><radialGradient id="sg-pl" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/>` +
           `<stop offset=".25" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></radialGradient></defs></svg>`;
         ctx.livello.appendChild(el); els.push(el);
-        if (!lento()) { const a = caso(2, 5); el.animate([{ transform: `rotate(${-a}deg)` }, { transform: `rotate(${a}deg)` }],
+        if (ctx.movimento !== 'mai') { const a = caso(2, 5); el.animate([{ transform: `rotate(${-a}deg)` }, { transform: `rotate(${a}deg)` }],
           { duration: caso(3500, 6000), direction: 'alternate', iterations: Infinity, easing: 'ease-in-out', delay: -caso(0, 6000) }); }
       }
     }
@@ -802,10 +857,12 @@ function angoli(ctx, o, svg, predefiniti, opacita) {
       `width:${dim};height:${dim};opacity:${o.opacita ?? opacita};transform:scale(${h === 'destra' ? -1 : 1},${v === 'alto' ? -1 : 1})`;
     el.innerHTML = `<svg viewBox="0 0 200 200" style="width:100%;height:100%;overflow:visible">${svg}</svg>`;
     ctx.livello.appendChild(el);
-    if (!lento()) {
-      el.querySelectorAll('.oscilla').forEach(g => g.animate(
+    if (ctx.movimento !== 'mai') {
+      const passi = ctx.movimento === 'leggero' ? 'steps(24)' : 'ease-in-out'; // meno ridisegni, a occhio quasi uguale
+      // leggero: i mucchi di foglie (tanti pezzi) stanno fermi, tanto ci sono gia' le foglie che cadono
+      if (ctx.movimento === 'sempre' || o.tipo !== 'fogliame') el.querySelectorAll('.oscilla').forEach(g => g.animate(
         [{ transform: 'rotate(-2.5deg)' }, { transform: 'rotate(2.5deg)' }],
-        { duration: caso(3000, 5500), direction: 'alternate', iterations: Infinity, easing: 'ease-in-out', delay: -caso(0, 4000) }));
+        { duration: caso(3000, 5500), direction: 'alternate', iterations: Infinity, easing: passi, delay: -caso(0, 4000) }));
       el.querySelectorAll('.dondola').forEach(g => g.animate(
         [{ transform: 'rotate(0)' }, { transform: 'rotate(-9deg)', offset: 0.04 }, { transform: 'rotate(7deg)', offset: 0.08 },
           { transform: 'rotate(-4deg)', offset: 0.12 }, { transform: 'rotate(0)', offset: 0.16 }, { transform: 'rotate(0)' }],
@@ -816,8 +873,29 @@ function angoli(ctx, o, svg, predefiniti, opacita) {
   return () => els.forEach(e => e.remove());
 }
 
+// neve del livello leggero: puntini che compaiono e svaniscono, ogni volta in un punto nuovo.
+// Solo opacita' su elementi piccoli: niente canvas a tutto schermo da ridisegnare
+function puntini(ctx, o) {
+  const n = Math.min(24, Math.ceil((o.quantita ?? 50) / 2)), max = o.opacita ?? 0.8;
+  const els = Array.from({ length: n }, () => {
+    const e = document.createElement('div'), d = caso(2, 7);
+    e.style.cssText = `position:absolute;width:${d}px;height:${d}px;border-radius:50%;opacity:0;background:${ctx.dark ? '#fff' : '#96afcd'}`;
+    ctx.livello.appendChild(e);
+    const ciclo = da => {
+      if (!e.isConnected) return;
+      e.style.left = caso(0, 98) + '%'; e.style.top = caso(0, 98) + '%';
+      const a = e.animate([{ opacity: 0 }, { opacity: max }, { opacity: 0 }], { duration: caso(5000, 9000) });
+      a.currentTime = da; a.onfinish = () => ciclo(0);
+    };
+    ciclo(caso(0, 5000));
+    return e;
+  });
+  return () => els.forEach(e => e.remove());
+}
+
 function cadute(ctx, o, colori, dim, n, forma = 'foglia') {
-  const items = Array.from({ length: o.quantita ?? n }, (_, i) => ({
+  const quanti = Math.ceil((o.quantita ?? n) / (ctx.movimento === 'leggero' ? 2 : 1));
+  const items = Array.from({ length: quanti }, (_, i) => ({
     x: caso(0, innerWidth), y: caso(-innerHeight, innerHeight), r: caso(dim * 0.6, dim * 1.3), v: caso(20, 50),
     a: caso(0, 6), va: caso(-1.5, 1.5), f: caso(0, 6), c: colori[i % colori.length],
   }));
@@ -853,7 +931,7 @@ let chiave = null, pulizie = [];
 
 function smonta() { pulizie.forEach(f => { try { f(); } catch (e) { console.warn(ID, e); } }); pulizie = []; }
 
-function monta(p, dark) {
+function monta(p, dark, mov) {
   const modo = dark ? 'dark' : 'light';
   const vars = Object.entries((p.colori || {})[modo] || {}).map(([k, v]) => `--${k}:${v} !important;`);
   const sfondo = p.sfondo?.[modo];
@@ -870,17 +948,17 @@ function monta(p, dark) {
   st.textContent = `html{${vars.join('')}}`;
   document.head.appendChild(st); pulizie.push(() => st.remove());
 
-  const livello = document.createElement('div'); livello.id = ID + '-livello';
-  livello.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden';
-  document.body.appendChild(livello); pulizie.push(() => livello.remove());
+  const strati = document.createElement('div'); strati.id = ID + '-livello';
+  strati.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden';
+  document.body.appendChild(strati); pulizie.push(() => strati.remove());
   // kiosk/screensaver = pagina fuori da Lovelace che imposta window.seasonalGlass.modo
-  const ctx = { dark, livello, periodo: p, kiosk: window.seasonalGlass?.modo !== undefined };
+  const ctx = { dark, livello: strati, periodo: p, movimento: mov, kiosk: window.seasonalGlass?.modo !== undefined };
 
   for (const d of p.decorazioni || []) {
     const src = d[modo] || d.light || d.dark;
     const img = document.createElement('img'); img.src = BASE + src; img.alt = '';
     img.style.cssText = `position:absolute;${POSIZIONI[d.pos] || POSIZIONI['alto-sinistra']};max-width:${d.max || '24vmin'};max-height:${d.max || '24vmin'};opacity:${d.opacita ?? 0.95}`;
-    livello.appendChild(img);
+    strati.appendChild(img);
   }
   for (const e of p.effetti || []) {
     if (e.solo && e.solo !== modo) continue;
@@ -890,6 +968,7 @@ function monta(p, dark) {
     pulizie.push(fn(ctx, e));
   }
   if (CUSTOM[p.id]) pulizie.push(CUSTOM[p.id](ctx) || (() => {}));
+  if ((p.effetti || []).length || CUSTOM[p.id]) pulizie.push(sorveglia(p.id, mov));
 }
 
 function scegli() {
@@ -989,10 +1068,10 @@ function calendario(dal, giorni = 366) {
 
 function aggiorna() {
   if (!document.body) return;
-  const p = scegli(), dark = modoScuro(), k = (p ? p.id : '-') + '|' + dark;
+  const p = scegli(), dark = modoScuro(), mov = p ? livello(p.id) : '', k = (p ? p.id : '-') + '|' + dark + '|' + mov;
   if (k === chiave) return;
   chiave = k; smonta();
-  if (p) { monta(p, dark); console.info(`%c ${ID} ${VERSIONE} %c ${p.nome} (${dark ? 'dark' : 'light'})`, 'background:#555;color:#fff', ''); }
+  if (p) { monta(p, dark, mov); console.info(`%c ${ID} ${VERSIONE} %c ${p.nome} (${dark ? 'dark' : 'light'}, movimento ${mov})`, 'background:#555;color:#fff', ''); }
 }
 
 if (!window.__seasonalGlass) {
@@ -1025,6 +1104,7 @@ function definisciCard() {
   const fmt = d => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
   // nomi e icone arrivano da opzioni e YAML: mai markup grezzo nell'innerHTML
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const NOMI = { sempre: 'piene', leggero: 'leggere', mai: 'ferme' };
   const durata = s => Math.round((s.fine - s.inizio) / 864e5) + 1;
 
   class SeasonalGlassCard extends HTMLElement {
@@ -1063,6 +1143,7 @@ function definisciCard() {
         .d,.g{font-variant-numeric:tabular-nums;font-size:13px}.g{text-align:right;color:var(--secondary-text-color)}
         .man{font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;background:var(--accent-color);color:#fff;vertical-align:middle}
         button{border:0;background:none;cursor:pointer;font-size:15px;opacity:.6;padding:2px}button:hover{opacity:1}
+        select{font:inherit;padding:5px 8px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color,transparent);color:var(--primary-text-color)}
         .barra{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--secondary-text-color)}
         .barra button{font-size:13px;opacity:1;padding:6px 12px;border-radius:10px;background:var(--primary-color);color:var(--text-primary-color,#fff)}
       </style><ha-card>
@@ -1071,9 +1152,18 @@ function definisciCard() {
         ${cal.map(riga).join('')}
         <div class="barra"><span>${MANUALE.periodi || MANUALE.giorni_normale !== undefined ? 'Calendario con modifiche manuali' : 'Calendario automatico'}</span>
         ${forzato ? '<button id="auto">Torna automatico</button>' : ''}</div>
+        <div class="barra"><label for="mov">Animazioni su questo dispositivo${attuale ? ` <b>(ora: ${NOMI[livello(attuale.id)]})</b>` : ''}</label>
+        <select id="mov">${[['', 'Come in Configura'], ['auto', 'Automatiche'], ['sempre', 'Piene'], ['leggero', 'Leggere'], ['mai', 'Ferme']]
+          .map(([v, t]) => `<option value="${v}"${v === (sceltaDispositivo() || '') ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       </ha-card>`;
       this.root.querySelectorAll('button[data-p]').forEach(b => { b.onclick = () => this.forza(b.dataset.p); });
       const a = this.root.getElementById('auto'); if (a) a.onclick = () => this.forza(null);
+      this.root.getElementById('mov').onchange = e => this.scegliMovimento(e.target.value);
+    }
+
+    scegliMovimento(v) { // solo su questo dispositivo (localStorage); scegliere di nuovo fa ripartire la misura di "auto"
+      memoria.scrivi('addobbi-movimento', v || null); memoria.scrivi('addobbi-auto', null);
+      chiave = null; aggiorna(); this.disegna();
     }
 
     forza(id) { // anteprima solo su questo dispositivo (localStorage)

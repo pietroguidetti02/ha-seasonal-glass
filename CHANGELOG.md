@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+- **Motion levels**: full, **light** (new) or still. Light turns snow into dots that fade in and out, keeps the lights still, halves falling things and runs at about 15 fps.
+- **Automatic now adapts to the device**: besides honoring "reduce motion", it counts the frames actually drawn and steps down (full → light → still) on devices that can't keep up. Pick *Full* in Configure → General → Animations if you never want this.
+- **Per-device choice**: a menu in the calendar card sets the level for that browser or app only, no admin rights needed.
+- **Kiosk pages** can set their own level: `window.seasonalGlass = { modo: 'dark', movimento: 'leggero' }`. `?movimento=` in the URL tries a level.
+- Custom effects receive the level in `ctx.movimento`.
+- Your saved setting is kept: *Always* is now called *Full*, *Never* is *Still*, *Follow the device* is *Automatic*.
+
 ## 0.2.2
 - **Summary after changing the dates** (Configure → Period dates): the next 12 months with month names, and the days left without decorations, before you save (#1).
 - **Normal days between two decorations** can now be 0: a decoration starts right away even when it directly follows another one.

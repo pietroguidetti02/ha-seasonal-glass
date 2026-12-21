@@ -118,9 +118,10 @@
   "selector": {
     "movimento": {
       "options": {
-        "sempre": "Sempre",
-        "auto": "Segui il dispositivo (riduci movimento)",
-        "mai": "Mai (immagine ferma)"
+        "auto": "Automatiche: si adattano al dispositivo",
+        "sempre": "Piene",
+        "leggero": "Leggere: per tablet e Chromecast lenti",
+        "mai": "Ferme (nessun movimento)"
       }
     }
   }

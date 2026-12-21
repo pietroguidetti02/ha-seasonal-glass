@@ -149,6 +149,10 @@ export default function (ctx) {
   Le funzioni di data (pasqua, giorno, attivo, vincitore, periodoDelGiorno) devono restare in quel blocco.
 - 0.2.2 (issue #1): dopo "Date dei periodi" c'e' il passo `riepilogo` (12 mesi e giorni senza addobbo, `calendario.riepilogo`);
   `giorni_normale` puo' essere 0; `leggi_data(stretta=True)` solo nei moduli: i valori gia' salvati restano tollerati.
+- 0.3.0 livelli di movimento (`sempre` / `leggero` / `mai` / `auto`; i nomi vecchi restano validi nelle opzioni salvate).
+  In core.js blocco "// ---------- movimento ----------": `movimento()` = chi decide (URL > pagina > dispositivo > card/Configura),
+  `livello(pid)` = livello effettivo, `sorveglia` = misura dei fotogrammi di `auto`. localStorage: `addobbi-movimento`
+  (scelta dalla card) e `addobbi-auto` ({periodo, livello, quando}, vale 7 giorni). Gli effetti leggono `ctx.movimento`.
 - `"senza_pausa": true` (Capodanno, San Valentino, ricorrenze): niente giorni normali entrando o uscendo.
 - Ricorrenze personali: opzione `ricorrenze` (testo, una per riga `MM-GG Nome emoji #colore`), convertite da
   `const.leggi_ricorrenze` in periodi `ricorrenza_N` (priorita' 50, coriandoli) e mandate al JS in `ricorrenze`.

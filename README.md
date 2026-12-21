@@ -76,11 +76,20 @@ the next day, without normal days (Christmas → New Year's Eve → Christmas).
 ## Installation
 
 ### As an integration (recommended)
-1. **HACS** → search for **Seasonal Glass** → download.
-   Not listed yet? HACS → ⋮ → Custom repositories → add this repo with category **Integration**.
-   To install manually instead, copy `custom_components/seasonal_glass` into `<config>/custom_components/`.
+1. Open Seasonal Glass in the **Marketplace** and download it:
+
+   [![Open Seasonal Glass in the Marketplace of your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pietroguidetti02&repository=ha-seasonal-glass&category=integration)
+
+   Or open the Marketplace yourself and search for **Seasonal Glass**.
 2. Restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → Seasonal Glass**.
+3. Add the integration:
+
+   [![Add Seasonal Glass to your Home Assistant.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=seasonal_glass)
+
+   Or go to **Settings → Devices & services → Add integration → Seasonal Glass**.
+
+The Marketplace is built into Home Assistant since 2026.11. On older versions, search for **Seasonal Glass** in HACS instead.
+To install manually, copy `custom_components/seasonal_glass` into `<config>/custom_components/`.
 
 The integration loads the plugin on every dashboard by itself, so you don't add a Lovelace resource.
 

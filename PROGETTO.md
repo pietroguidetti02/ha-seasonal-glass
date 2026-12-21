@@ -219,9 +219,8 @@ Non e' una dashboard Lovelace, quindi va incluso a mano nella pagina:
 - [x] Pubblicata su GitHub (30/10/2026): https://github.com/pietroguidetti02/ha-seasonal-glass (pubblico,
       8 topic, release v0.1.3, GIF dei periodi in `docs/`, invito alla stella in fondo al README).
 - [x] Validazione automatica `.github/workflows/validate.yml` (hacs/action + hassfest): verde.
-- [ ] Elenco ufficiale HACS: PR https://github.com/hacs/default/pull/12990 (13 controlli verdi), in attesa
-      di revisione umana (settimane). Non toccare il ramo `pietroguidetti02-add-seasonal-glass` del fork
-      `pietroguidetti02/default` finche' e' aperta. Nel frattempo: HACS -> Custom repositories.
+- [x] Elenco ufficiale HACS: PR hacs/default #12990 accettata. Da HA 2026.11 HACS e' integrato come **Marketplace** e usa lo stesso
+      elenco: il README rimanda al Marketplace (pulsanti My Home Assistant). `hacs.json` e il job HACS in Actions servono ancora.
 - [ ] Lancio su Reddit / forum HA a inizio dicembre (Natale), con il link del repo e le GIF.
 
 ## Pubblicare una nuova versione
